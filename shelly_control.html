@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contrôle Shelly</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500&display=swap');
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d26;
+      --surface-alt: #22252f;
+      --accent-on: #34d399;
+      --accent-on-hover: #6ee7b7;
+      --accent-off: #f87171;
+      --accent-off-hover: #fca5a5;
+      --accent-toggle: #60a5fa;
+      --accent-toggle-hover: #93c5fd;
+      --text: #e2e8f0;
+      --text-muted: #6b7280;
+      --radius: 14px;
+      --glow-on: rgba(52, 211, 153, 0.25);
+      --glow-off: rgba(248, 113, 113, 0.25);
+      --glow-toggle: rgba(96, 165, 250, 0.25);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background-image:
+        radial-gradient(ellipse at 20% 50%, rgba(52, 211, 153, 0.06) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 20%, rgba(96, 165, 250, 0.06) 0%, transparent 60%);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 24px;
+      padding: 40px 36px 36px;
+      width: 100%;
+      max-width: 380px;
+      text-align: center;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.3);
+    }
+
+    .device-icon {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 18px;
+      background: var(--surface-alt);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .device-icon svg {
+      width: 28px;
+      height: 28px;
+      stroke: var(--text-muted);
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    h1 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.7rem;
+      letter-spacing: 0.08em;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .device-name {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-weight: 300;
+      letter-spacing: 0.04em;
+      margin-bottom: 28px;
+    }
+
+    /* Status badge */
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 30px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: background 0.4s, box-shadow 0.4s;
+    }
+
+    .status-dot.on {
+      background: var(--accent-on);
+      box-shadow: 0 0 8px var(--glow-on);
+    }
+
+    .status-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-weight: 500;
+    }
+
+    /* Buttons */
+    .buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    button {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border: none;
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      cursor: pointer;
+      color: #fff;
+      transition: transform 0.15s ease, box-shadow 0.25s ease, filter 0.25s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    button::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    .btn-on {
+      background: linear-gradient(135deg, #059669, #34d399);
+      box-shadow: 0 4px 18px var(--glow-on);
+    }
+    .btn-on:hover {
+      filter: brightness(1.12);
+      box-shadow: 0 6px 24px var(--glow-on);
+    }
+
+    .btn-off {
+      background: linear-gradient(135deg, #dc2626, #f87171);
+      box-shadow: 0 4px 18px var(--glow-off);
+    }
+    .btn-off:hover {
+      filter: brightness(1.12);
+      box-shadow: 0 6px 24px var(--glow-off);
+    }
+
+    .btn-toggle {
+      background: linear-gradient(135deg, #2563eb, #60a5fa);
+      box-shadow: 0 4px 18px var(--glow-toggle);
+    }
+    .btn-toggle:hover {
+      filter: brightness(1.12);
+      box-shadow: 0 6px 24px var(--glow-toggle);
+    }
+
+    /* Feedback toast */
+    .toast {
+      margin-top: 24px;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 300;
+      letter-spacing: 0.02em;
+      transition: color 0.3s;
+    }
+
+    .toast.success { color: var(--accent-on); }
+    .toast.error   { color: var(--accent-off); }
+
+    /* Config panel (hidden par défaut) */
+    .config-toggle {
+      margin-top: 28px;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      padding: 6px 0;
+      font-family: 'Inter', sans-serif;
+      font-weight: 400;
+      box-shadow: none;
+      transform: none !important;
+      filter: none !important;
+    }
+    .config-toggle::after { display: none; }
+    .config-toggle:hover { color: var(--text); }
+
+    .config-panel {
+      display: none;
+      margin-top: 18px;
+      background: var(--surface-alt);
+      border-radius: 14px;
+      padding: 18px;
+      text-align: left;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .config-panel.open { display: block; }
+
+    .config-panel label {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 5px;
+      margin-top: 12px;
+    }
+    .config-panel label:first-child { margin-top: 0; }
+
+    .config-panel input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.78rem;
+      font-family: 'Inter', sans-serif;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .config-panel input:focus {
+      border-color: var(--accent-toggle);
+    }
+    .config-panel input::placeholder {
+      color: var(--text-muted);
+      opacity: 0.5;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+
+  <!-- Icône appareil -->
+  <div class="device-icon">
+    <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="2"/><line x1="6" y1="12" x2="10" y2="12"/><circle cx="17" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>
+  </div>
+
+  <h1>Contrôle Shelly</h1>
+  <p class="device-name" id="deviceLabel">Shelly 1 Mini Gen4</p>
+
+  <!-- Statut -->
+  <div class="status-row">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="status-label" id="statusLabel">En attente</span>
+  </div>
+
+  <!-- Boutons principaux -->
+  <div class="buttons">
+    <button class="btn-on"  onclick="sendCommand('on')">⏻ Allumer</button>
+    <button class="btn-off" onclick="sendCommand('off')">⏻ Éteindre</button>
+    <button class="btn-toggle" onclick="sendCommand('toggle')">⟳ Basculer</button>
+  </div>
+
+  <!-- Retour utilisateur -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Lien vers panel de config -->
+  <button class="config-toggle" onclick="toggleConfig()">⚙ Configuration</button>
+
+  <!-- Panel de configuration -->
+  <div class="config-panel" id="configPanel">
+    <label>Server URI</label>
+    <input type="text" id="cfgServer"   placeholder="ex: shelly-eu.shelly.cloud" />
+    <label>Auth Key</label>
+    <input type="text" id="cfgAuthKey"  placeholder="Votre auth_key" />
+    <label>Device ID</label>
+    <input type="text" id="cfgDeviceId" placeholder="Votre device_id" />
+    <label>Nom affiché</label>
+    <input type="text" id="cfgName"     placeholder="ex: Salon – Lampe" />
+  </div>
+</div>
+
+<script>
+// ─── Configuration par défaut (à remplir ici ou via le panel) ────────────────
+const DEFAULT = {
+  server:   "shelly-231-eu.shelly.cloud",   // ex: shelly-eu.shelly.cloud
+  authKey:  "M2QxZWE3dWlkC54CFC214E2850A2B9BB6DC22A230F92DE83F04F272C4BF0180A07FBA33796002ADC8F8548C61ADA",   // votre auth_key
+  deviceId: "7c2c676f1cac",   // votre device_id
+  name:     "Shelly 1 Mini Gen4"
+};
+
+// ─── Initialisation ─────────────────────────────────────────────────────────
+window.onload = function () {
+  document.getElementById('cfgServer').value   = DEFAULT.server;
+  document.getElementById('cfgAuthKey').value  = DEFAULT.authKey;
+  document.getElementById('cfgDeviceId').value = DEFAULT.deviceId;
+  document.getElementById('cfgName').value     = DEFAULT.name;
+  document.getElementById('deviceLabel').textContent = DEFAULT.name || 'Shelly 1 Mini Gen4';
+};
+
+// ─── Basculer le panel config ────────────────────────────────────────────────
+function toggleConfig() {
+  document.getElementById('configPanel').classList.toggle('open');
+}
+
+// ─── Lire les valeurs actuelles du panel ────────────────────────────────────
+function getConfig() {
+  return {
+    server:   document.getElementById('cfgServer').value.trim(),
+    authKey:  document.getElementById('cfgAuthKey').value.trim(),
+    deviceId: document.getElementById('cfgDeviceId').value.trim(),
+    name:     document.getElementById('cfgName').value.trim()
+  };
+}
+
+// ─── Afficher un message de retour ──────────────────────────────────────────
+function showToast(msg, type) {          // type : 'success' | 'error'
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className   = 'toast ' + type;
+}
+
+// ─── Mettre à jour le badge statut ──────────────────────────────────────────
+function setStatus(label, isOn) {
+  document.getElementById('statusLabel').textContent = label;
+  document.getElementById('statusDot').className     = 'status-dot' + (isOn ? ' on' : '');
+}
+
+// ─── Envoyer une commande au Shelly via l'API Cloud ─────────────────────────
+async function sendCommand(action) {          // action : 'on' | 'off' | 'toggle'
+  const cfg = getConfig();
+
+  // Validation rapide
+  if (!cfg.server || !cfg.authKey || !cfg.deviceId) {
+    showToast('⚠ Remplissez la configuration d\'abord.', 'error');
+    return;
+  }
+
+  // Mise à jour du label affiché
+  document.getElementById('deviceLabel').textContent = cfg.name || 'Shelly 1 Mini Gen4';
+
+  showToast('Envoi en cours…', '');
+
+  // ── Si "toggle", on récupère d'abord l'état actuel ──────────────────────
+  let turn = action;
+  if (action === 'toggle') {
+    try {
+      const statusRes = await fetch(`https://${cfg.server}/device/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body:    `id=${cfg.deviceId}&auth_key=${cfg.authKey}`
+      });
+      const statusData = await statusRes.json();
+      const isOn       = statusData?.data?.device_status?.['switch:0']?.output;
+      turn = isOn ? 'off' : 'on';
+    } catch (e) {
+      showToast('✕ Impossible de lire l\'état actuel.', 'error');
+      return;
+    }
+  }
+
+  // ── Envoi de la commande relay/control ───────────────────────────────────
+  try {
+    const res = await fetch(`https://${cfg.server}/device/relay/control`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body:    `channel=0&turn=${turn}&id=${cfg.deviceId}&auth_key=${cfg.authKey}`
+    });
+    const data = await res.json();
+
+    if (data.isok) {
+      const isOn = (turn === 'on');
+      setStatus(isOn ? 'Allumé' : 'Éteint', isOn);
+      showToast(isOn ? '✓ Allumé avec succès.' : '✓ Éteint avec succès.', 'success');
+    } else {
+      showToast('✕ Erreur retournée par le cloud.', 'error');
+    }
+  } catch (e) {
+    showToast('✕ Erreur réseau — vérifie la config.', 'error');
+  }
+}
+</script>
+
+</body>
+</html>
